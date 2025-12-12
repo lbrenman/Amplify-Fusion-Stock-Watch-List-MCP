@@ -8,11 +8,11 @@ An MCP Server demonstration implemented in Amplify Fusion for checking a stock w
 
 Current tools:
 
-* AddSymbolToStockWatchList - Add a stock symbol to my watch list
-* GetStockQuote - Get stock quote based on symbol
-* GetStockWatchList - Get my stock watch list
-* GetStockWatchListSymbols - Get stock watch list symbols
-* RemoveSymbolFromStockWatchList - Remove symbol from stock watch list
+* **AddSymbolToStockWatchList** - Add a stock symbol to my watch list (max 10, no duplicates)
+* **GetStockQuote** - Get stock quote based on symbol
+* **GetStockWatchList** - Get my stock watch list
+* **GetStockWatchListSymbols** - Get stock watch list symbols
+* **RemoveSymbolFromStockWatchList** - Remove symbol from stock watch list
 
 ## Postgres Details
 
