@@ -13,6 +13,7 @@ Current tools:
 * **GetStockWatchList** - Get my stock watch list
 * **GetStockWatchListSymbols** - Get stock watch list symbols
 * **RemoveSymbolFromStockWatchList** - Remove symbol from stock watch list
+* **RemoveAllSymbolsFromStockWatchList** - Remove all symbols from stock watch list
 
 ## Postgres Details
 
@@ -35,7 +36,6 @@ CREATE TABLE watchlist (
 |--------|-----------|
 | "Get my watch list" | `GetStockWatchList` |
 | "Get my watchlist" | `GetStockWatchList` |
-| "Get ,y watch list" | `GetStockWatchList` |
 | "Show my watchlist" | `GetStockWatchList` |
 | "What stocks am I watching?" | `GetStockWatchList` |
 | "Get my updated watch list in a fancy table" | `GetStockWatchList` |
@@ -100,6 +100,12 @@ CREATE TABLE watchlist (
 | "Remove AMZN" | `RemoveSymbolFromStockWatchList` |
 | "Remove Verizon" | `RemoveSymbolFromStockWatchList` |
 | "Remove Verizon and add Amazon" | `RemoveSymbolFromStockWatchList` + `AddSymbolToStockWatchList` |
+
+#### All Stock Symbols Removal
+
+| Prompt | Tool Used |
+|--------|-----------|
+| "Clear my watch list" | `RemoveAllSymbolsFromStockWatchList` |
 
 #### Batch Removals
 
