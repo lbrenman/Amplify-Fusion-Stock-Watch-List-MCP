@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b1220">
+<title>MCP Tool Console</title>
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f5f7fb,#0b1220);--panel:light-dark(#ffffff,#121a2b);--ink:light-dark(#0f172a,#e6ebf5);
+  --sub:light-dark(#5b6678,#8b97ad);--line:light-dark(#dfe4ee,#22304a);--accent:#2563eb;--accent-ink:#fff;
+  --ok:#16a34a;--err:#dc2626;--code:light-dark(#f1f4f9,#0a1120)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow-x:clip}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);
+  display:flex;gap:10px;align-items:center;padding:10px 16px}
+header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--sub);flex:none}
+.dot.on{background:var(--ok)}.dot.bad{background:var(--err)}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,320px) minmax(0,1fr)}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.wide{display:none}header button{padding:0 12px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{font-size:15px;margin:0 0 10px}
+.muted{color:var(--sub);font-size:14px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button.ghost{background:transparent}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+textarea{min-height:90px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+label .req{color:var(--err)}
+.hint{font-size:13px;color:var(--sub);margin-top:4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tools{list-style:none;margin:8px 0 0;padding:0;max-height:60vh;overflow:auto}
+.tools li button{width:100%;text-align:left;border:0;border-radius:10px;padding:10px;min-height:44px;background:transparent;display:block}
+.tools li button.sel{background:color-mix(in srgb,var(--accent) 15%,transparent)}
+.tools .n{font-weight:600;display:block;overflow-wrap:anywhere}
+.tools .d{font-size:13px;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.check{display:flex;gap:10px;align-items:center;margin-top:12px;font-weight:600;font-size:14px}
+.check input{width:22px;min-height:22px;height:22px}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font-size:13px;margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:60vh}
+.status{font-size:14px;margin:10px 0 0}
+.status.ok{color:var(--ok)}.status.err{color:var(--err)}
+.tabs{display:flex;gap:6px;margin-top:12px}
+.tabs button{min-height:36px;padding:0 12px;font-size:14px}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.scroll{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+img.res{max-width:100%;border-radius:10px;margin-top:8px}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);width:min(560px,94vw);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{margin:0 0 4px;font-size:18px}
+.servers{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.servers button{min-height:36px;font-size:14px}
+.servers button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px}
+.empty{padding:24px 8px;text-align:center;color:var(--sub)}
+@media(prefers-reduced-motion:no-preference){.tools li button{transition:background .15s}}
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot" title="Connection status"></span>
+  <h1 id="title">MCP Tool Console</h1>
+  <button id="btnConnect" class="primary">Connect</button>
+  <button id="btnSettings" aria-label="Settings">⚙︎<span class="wide"> Settings</span></button>
+</header>
+
+<main>
+  <section class="card" aria-labelledby="toolsH">
+    <h2 id="toolsH">Tools</h2>
+    <input id="filter" type="search" placeholder="Filter tools" aria-label="Filter tools">
+    <ul class="tools" id="toolList"><li class="empty">Connect to list the server's tools.</li></ul>
+  </section>
+
+  <section class="card" aria-labelledby="toolH">
+    <h2 id="toolH">Select a tool</h2>
+    <div class="muted" id="toolDesc">Open Settings to add your MCP server URL and API key, then tap Connect.</div>
+    <form id="argForm" hidden>
+      <div id="fields"></div>
+      <details id="rawBox" style="margin-top:12px">
+        <summary>Edit arguments as JSON</summary>
+        <textarea id="rawArgs" aria-label="Arguments JSON"></textarea>
+        <div class="hint">If you edit this, it is used instead of the fields above.</div>
+      </details>
+      <div class="row" style="margin-top:14px">
+        <button class="primary" id="btnRun" type="submit">Run tool</button>
+        <button class="ghost" id="btnReset" type="button">Reset</button>
+      </div>
+    </form>
+    <div id="resultBox" hidden>
+      <div class="status" id="resStatus"></div>
+      <div class="tabs" role="tablist">
+        <button type="button" data-tab="view" class="on">Result</button>
+        <button type="button" data-tab="raw">Raw JSON</button>
+        <button type="button" data-tab="log">Log</button>
+        <button type="button" id="btnCopy">Copy</button>
+      </div>
+      <div id="tabView"></div>
+      <pre id="tabRaw" hidden></pre>
+      <pre id="tabLog" hidden></pre>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form id="settingsForm" method="dialog">
+    <h2>Settings</h2>
+    <div class="muted">Saved servers stay in this browser only.</div>
+    <div class="servers" id="serverChips"></div>
+    <label for="sName">Name</label>
+    <input id="sName" placeholder="Stock Watchlist" autocomplete="off">
+    <label for="sUrl">MCP server URL <span class="req">*</span></label>
+    <input id="sUrl" type="url" placeholder="https://host/path/mcp" required autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label for="sKey">API key</label>
+    <div class="row" style="flex-wrap:nowrap">
+      <input id="sKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button type="button" id="btnShowKey" style="flex:none">Show</button>
+    </div>
+    <div class="row" style="gap:12px;flex-wrap:nowrap">
+      <div style="flex:1"><label for="sHeader">Auth header</label><input id="sHeader" value="Authorization" autocapitalize="off" spellcheck="false"></div>
+      <div style="flex:1"><label for="sPrefix">Value prefix</label><input id="sPrefix" value="Bearer " autocapitalize="off" spellcheck="false"></div>
+    </div>
+    <div class="hint">Bearer token: header <b>Authorization</b>, prefix <b>Bearer </b> (with the space). Custom key: e.g. header <b>x-api-key</b>, empty prefix.</div>
+    <label class="check"><input type="checkbox" id="sRemember" checked> Remember API key on this device</label>
+    <div class="row" style="margin-top:16px;justify-content:space-between">
+      <button type="button" class="ghost" id="btnDelete">Delete</button>
+      <div class="row">
+        <button type="button" id="btnNew">New</button>
+        <button type="submit" class="primary" id="btnSave">Save</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const STORE = "mcpConsole.v1";
+
+// ---------- Settings storage ----------
+let store = { servers: [], current: null };
+let sessionKeys = {}; // keys not remembered live only in memory
+try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && Array.isArray(s.servers)) store = s; } catch (e) {}
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(store)); } catch (e) {} };
+const current = () => store.servers.find((s) => s.id === store.current) || null;
+const keyFor = (s) => (s && (s.key || sessionKeys[s.id])) || "";
+
+// ---------- MCP client ----------
+const mcp = { sessionId: null, protocol: null, id: 0, tools: [], info: null };
+const log = [];
+function addLog(dir, obj) {
+  log.push(`${new Date().toLocaleTimeString()} ${dir}\n${typeof obj === "string" ? obj : JSON.stringify(obj, null, 2)}`);
+  if (log.length > 60) log.shift();
+  $("tabLog").textContent = log.slice().reverse().join("\n\n");
+}
+
+function parseBody(text, id) {
+  const t = (text || "").trim();
+  if (!t) return null;
+  if (t[0] === "{" || t[0] === "[") {
+    const j = JSON.parse(t);
+    return Array.isArray(j) ? (j.find((m) => m.id === id) || j[0]) : j;
+  }
+  const events = []; let buf = [];
+  for (const line of t.split(/\r?\n/)) {
+    if (line.startsWith("data:")) buf.push(line.slice(5).trimStart());
+    else if (!line.trim() && buf.length) { events.push(buf.join("\n")); buf = []; }
+  }
+  if (buf.length) events.push(buf.join("\n"));
+  let fallback = null;
+  for (const e of events) {
+    try { const j = JSON.parse(e); if (j.id === id) return j; if (j.result || j.error) fallback = j; } catch (_) {}
+  }
+  return fallback;
+}
+
+async function post(payload) {
+  const s = current();
+  if (!s) throw new Error("No server configured. Open Settings.");
+  const headers = { "Content-Type": "application/json", "Accept": "application/json, text/event-stream" };
+  const key = keyFor(s);
+  if (key && s.header) headers[s.header] = (s.prefix || "") + key;
+  if (mcp.sessionId) headers["Mcp-Session-Id"] = mcp.sessionId;
+  if (mcp.protocol) headers["MCP-Protocol-Version"] = mcp.protocol;
+  addLog("→", payload);
+  let res;
+  try {
+    res = await fetch(s.url, { method: "POST", headers, body: JSON.stringify(payload) });
+  } catch (e) {
+    throw new Error("Network/CORS error — the server must allow this page's origin and your auth header. (" + e.message + ")");
+  }
+  const sid = res.headers.get("Mcp-Session-Id");
+  if (sid) mcp.sessionId = sid;
+  const text = await res.text();
+  addLog(`← HTTP ${res.status}`, text || "(empty)");
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 300)}`);
+  return text;
+}
+
+async function rpc(method, params) {
+  const id = ++mcp.id;
+  const msg = parseBody(await post({ jsonrpc: "2.0", id, method, params }), id);
+  if (!msg) throw new Error(`Empty response to ${method}`);
+  if (msg.error) throw new Error(`${method}: ${msg.error.message || JSON.stringify(msg.error)}`);
+  return msg.result;
+}
+async function notify(method) { try { await post({ jsonrpc: "2.0", method }); } catch (e) {} }
+
+async function connect() {
+  mcp.sessionId = null; mcp.protocol = null; mcp.tools = [];
+  setDot(""); $("btnConnect").disabled = true; $("btnConnect").textContent = "Connecting…";
+  try {
+    const init = await rpc("initialize", {
+      protocolVersion: "2025-06-18", capabilities: {},
+      clientInfo: { name: "mcp-tool-console", version: "1.0.0" }
+    });
+    mcp.info = init.serverInfo || {};
+    mcp.protocol = init.protocolVersion || null;
+    await notify("notifications/initialized");
+    let cursor;
+    do {
+      const r = await rpc("tools/list", cursor ? { cursor } : {});
+      mcp.tools.push(...(r.tools || []));
+      cursor = r.nextCursor;
+    } while (cursor);
+    setDot("on");
+    $("title").textContent = mcp.info.name || current().name || "MCP server";
+    renderTools();
+    if (!selected) showIntro(`Connected — ${mcp.tools.length} tool${mcp.tools.length === 1 ? "" : "s"}. Pick one to run.`);
+  } catch (e) {
+    setDot("bad");
+    $("toolList").innerHTML = `<li class="empty">${esc(e.message)}</li>`;
+  } finally {
+    $("btnConnect").disabled = false; $("btnConnect").textContent = "Reconnect";
+  }
+}
+function setDot(c) { $("dot").className = "dot" + (c ? " " + c : ""); }
+
+// ---------- Tool list ----------
+let selected = null;
+function renderTools() {
+  const q = $("filter").value.trim().toLowerCase();
+  const list = mcp.tools.filter((t) => !q || t.name.toLowerCase().includes(q) || (t.description || "").toLowerCase().includes(q));
+  $("toolList").innerHTML = list.length ? list.map((t) =>
+    `<li><button type="button" data-tool="${esc(t.name)}" class="${selected && selected.name === t.name ? "sel" : ""}">
+       <span class="n">${esc(t.title || t.name)}</span><span class="d">${esc(t.description || "")}</span></button></li>`).join("")
+    : `<li class="empty">${mcp.tools.length ? "No matching tools." : "No tools."}</li>`;
+}
+$("toolList").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-tool]");
+  if (!b) return;
+  selectTool(mcp.tools.find((t) => t.name === b.dataset.tool));
+  if (matchMedia("(max-width:760px)").matches) $("toolH").scrollIntoView({ behavior: "smooth" });
+});
+$("filter").addEventListener("input", renderTools);
+
+function showIntro(msg) {
+  $("toolH").textContent = "Select a tool";
+  $("toolDesc").textContent = msg;
+  $("argForm").hidden = true; $("resultBox").hidden = true;
+}
+
+// ---------- Argument form from inputSchema ----------
+function fieldType(p) {
+  const t = Array.isArray(p.type) ? p.type.find((x) => x !== "null") : p.type;
+  if (p.enum) return "enum";
+  return t || (p.properties ? "object" : "string");
+}
+function selectTool(tool) {
+  selected = tool; renderTools();
+  $("toolH").textContent = tool.title || tool.name;
+  $("toolDesc").textContent = tool.description || "";
+  const schema = tool.inputSchema || {};
+  const props = schema.properties || {};
+  const req = new Set(schema.required || []);
+  const names = Object.keys(props);
+  $("fields").innerHTML = names.length ? names.map((n, i) => {
+    const p = props[n] || {}; const t = fieldType(p); const id = "f_" + i;
+    const lab = `<label for="${id}">${esc(n)}${req.has(n) ? ' <span class="req">*</span>' : ""}</label>`;
+    const hint = p.description ? `<div class="hint">${esc(p.description)}</div>` : "";
+    const dv = p.default !== undefined ? p.default : "";
+    let input;
+    if (t === "enum") input = `<select id="${id}" data-name="${esc(n)}" data-type="enum">${req.has(n) ? "" : '<option value="">—</option>'}${p.enum.map((v) => `<option value="${esc(JSON.stringify(v))}" ${v === dv ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>`;
+    else if (t === "boolean") return `<label class="check"><input type="checkbox" id="${id}" data-name="${esc(n)}" data-type="boolean" ${dv === true ? "checked" : ""}> ${esc(n)}</label>${hint}`;
+    else if (t === "number" || t === "integer") input = `<input id="${id}" type="number" inputmode="decimal" step="${t === "integer" ? 1 : "any"}" data-name="${esc(n)}" data-type="number" value="${esc(dv)}">`;
+    else if (t === "array" || t === "object") input = `<textarea id="${id}" data-name="${esc(n)}" data-type="json" placeholder="${t === "array" ? "[ ]" : "{ }"}">${dv !== "" ? esc(JSON.stringify(dv, null, 2)) : ""}</textarea>`;
+    else input = `<input id="${id}" type="text" autocapitalize="off" spellcheck="false" data-name="${esc(n)}" data-type="string" value="${esc(dv)}">`;
+    return lab + input + hint;
+  }).join("") : `<div class="hint" style="margin-top:8px">This tool takes no arguments.</div>`;
+  $("rawArgs").value = ""; $("rawBox").open = false;
+  $("argForm").hidden = false; $("resultBox").hidden = true;
+}
+
+function collectArgs() {
+  const raw = $("rawArgs").value.trim();
+  if ($("rawBox").open && raw) return JSON.parse(raw);
+  const args = {};
+  for (const el of $("fields").querySelectorAll("[data-name]")) {
+    const n = el.dataset.name, t = el.dataset.type;
+    if (t === "boolean") { args[n] = el.checked; continue; }
+    const v = el.value.trim();
+    if (v === "") continue;
+    if (t === "number") args[n] = Number(v);
+    else if (t === "json") { try { args[n] = JSON.parse(v); } catch (e) { throw new Error(`“${n}” is not valid JSON`); } }
+    else if (t === "enum") args[n] = JSON.parse(v);
+    else args[n] = v;
+  }
+  return args;
+}
+$("rawBox").addEventListener("toggle", () => {
+  if ($("rawBox").open && !$("rawArgs").value.trim()) {
+    try { $("rawArgs").value = JSON.stringify(collectArgs(), null, 2); } catch (e) {}
+  }
+});
+$("btnReset").addEventListener("click", () => selected && selectTool(selected));
+
+// ---------- Run + render result ----------
+let lastRaw = "";
+$("argForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!selected) return;
+  let args;
+  try { args = collectArgs(); } catch (err) { return showResult(null, err.message); }
+  const btn = $("btnRun"); btn.disabled = true; btn.textContent = "Running…";
+  const t0 = performance.now();
+  try {
+    if (!mcp.protocol && !mcp.tools.length) await connect();
+    const r = await rpc("tools/call", { name: selected.name, arguments: args });
+    showResult(r, null, Math.round(performance.now() - t0));
+  } catch (err) {
+    showResult(null, err.message, Math.round(performance.now() - t0));
+  } finally { btn.disabled = false; btn.textContent = "Run tool"; }
+});
+
+function tryJSON(s) { try { return JSON.parse(s); } catch (e) { return undefined; } }
+function tableFor(arr) {
+  const cols = [...new Set(arr.flatMap((o) => Object.keys(o)))].slice(0, 12);
+  const isNum = (v) => typeof v === "number";
+  return `<div class="scroll"><table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${
+    arr.map((o) => `<tr>${cols.map((c) => { const v = o[c]; const s = v === undefined || v === null ? "" : typeof v === "object" ? JSON.stringify(v) : v;
+      return `<td class="${isNum(v) ? "num" : ""}">${esc(s)}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+function findTable(node, d = 0) {
+  if (!node || d > 4) return null;
+  if (Array.isArray(node)) return node.length && node.every((x) => x && typeof x === "object" && !Array.isArray(x)) ? node : null;
+  if (typeof node === "object") for (const v of Object.values(node)) { const r = findTable(v, d + 1); if (r) return r; }
+  return null;
+}
+function renderJSON(j) {
+  const arr = findTable(j);
+  return (arr ? tableFor(arr) : "") + `<pre>${esc(JSON.stringify(j, null, 2))}</pre>`;
+}
+function renderContent(r) {
+  const parts = [];
+  if (r.structuredContent) parts.push(renderJSON(r.structuredContent));
+  for (const c of r.content || []) {
+    if (c.type === "text") {
+      const j = tryJSON(c.text);
+      if (r.structuredContent && j !== undefined) continue; // avoid showing it twice
+      parts.push(j !== undefined && typeof j === "object" ? renderJSON(j) : `<pre>${esc(c.text)}</pre>`);
+    } else if (c.type === "image" && /^image\/(png|jpe?g|gif|webp)$/.test(c.mimeType || "")) {
+      parts.push(`<img class="res" alt="Tool image result" src="data:${esc(c.mimeType)};base64,${esc(c.data)}">`);
+    } else if (c.type === "resource" && c.resource) {
+      parts.push(`<div class="hint">Resource: ${esc(c.resource.uri || "")}</div><pre>${esc(c.resource.text || "(binary)")}</pre>`);
+    } else if (c.type === "resource_link") {
+      parts.push(`<div class="hint">Link: ${esc(c.name || "")} — ${esc(c.uri || "")}</div>`);
+    } else {
+      parts.push(`<pre>${esc(JSON.stringify(c, null, 2))}</pre>`);
+    }
+  }
+  return parts.join("") || `<div class="empty">Empty result.</div>`;
+}
+function showResult(r, err, ms) {
+  $("resultBox").hidden = false;
+  const st = $("resStatus");
+  const time = ms !== undefined ? ` · ${ms} ms` : "";
+  if (err) {
+    st.className = "status err"; st.textContent = "Error" + time + " — " + err;
+    $("tabView").innerHTML = ""; lastRaw = err; $("tabRaw").textContent = err;
+  } else {
+    st.className = "status " + (r.isError ? "err" : "ok");
+    st.textContent = (r.isError ? "Tool returned an error" : "Success") + time;
+    $("tabView").innerHTML = renderContent(r);
+    lastRaw = JSON.stringify(r, null, 2); $("tabRaw").textContent = lastRaw;
+  }
+  setTab("view");
+}
+function setTab(name) {
+  for (const b of document.querySelectorAll(".tabs [data-tab]")) b.classList.toggle("on", b.dataset.tab === name);
+  $("tabView").hidden = name !== "view"; $("tabRaw").hidden = name !== "raw"; $("tabLog").hidden = name !== "log";
+}
+document.querySelector(".tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) setTab(b.dataset.tab); });
+$("btnCopy").addEventListener("click", async () => {
+  const text = !$("tabLog").hidden ? $("tabLog").textContent : lastRaw;
+  try { await navigator.clipboard.writeText(text); $("btnCopy").textContent = "Copied"; }
+  catch (e) { $("btnCopy").textContent = "Copy failed"; }
+  setTimeout(() => ($("btnCopy").textContent = "Copy"), 1500);
+});
+
+// ---------- Settings dialog ----------
+let editing = null;
+function fillForm(s) {
+  editing = s ? s.id : null;
+  $("sName").value = s ? s.name : ""; $("sUrl").value = s ? s.url : "";
+  $("sKey").value = s ? keyFor(s) : ""; $("sHeader").value = s ? s.header : "Authorization";
+  $("sPrefix").value = s ? s.prefix : "Bearer "; $("sRemember").checked = s ? !!s.key || !sessionKeys[s.id] : true;
+  $("btnDelete").hidden = !s; renderChips();
+}
+function renderChips() {
+  $("serverChips").innerHTML = store.servers.map((s) =>
+    `<button type="button" data-id="${esc(s.id)}" class="${s.id === editing ? "on" : ""}">${esc(s.name || s.url)}</button>`).join("");
+}
+$("serverChips").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-id]"); if (b) fillForm(store.servers.find((s) => s.id === b.dataset.id));
+});
+$("btnSettings").addEventListener("click", () => { fillForm(current()); $("dlg").showModal(); });
+$("btnNew").addEventListener("click", () => fillForm(null));
+$("btnShowKey").addEventListener("click", () => {
+  const k = $("sKey"); k.type = k.type === "password" ? "text" : "password";
+  $("btnShowKey").textContent = k.type === "password" ? "Show" : "Hide";
+});
+$("btnDelete").addEventListener("click", () => {
+  if (!editing) return;
+  store.servers = store.servers.filter((s) => s.id !== editing);
+  delete sessionKeys[editing];
+  if (store.current === editing) store.current = store.servers[0] ? store.servers[0].id : null;
+  save(); fillForm(current());
+});
+$("settingsForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const url = $("sUrl").value.trim();
+  if (!url) return $("sUrl").focus();
+  const id = editing || String(Date.now());
+  const key = $("sKey").value.trim();
+  const remember = $("sRemember").checked;
+  const s = { id, name: $("sName").value.trim() || new URL(url, location.href).host, url,
+    header: $("sHeader").value.trim(), prefix: $("sPrefix").value, key: remember ? key : "" };
+  if (!remember) sessionKeys[id] = key; else delete sessionKeys[id];
+  const i = store.servers.findIndex((x) => x.id === id);
+  if (i >= 0) store.servers[i] = s; else store.servers.push(s);
+  store.current = id; save();
+  $("dlg").close();
+  selected = null; $("title").textContent = s.name;
+  connect();
+});
+
+$("btnConnect").addEventListener("click", connect);
+
+// ---------- Start ----------
+if (current()) { $("title").textContent = current().name; if (keyFor(current()) || !current().header) connect(); }
+else showIntro("Open Settings to add your MCP server URL and API key, then tap Connect.");
+}
+</script>
+</body>
+</html>
